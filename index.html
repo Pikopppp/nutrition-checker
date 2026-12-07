@@ -177,6 +177,11 @@
     border-radius:12px;padding:14px 16px;font-weight:700;font-size:15.5px;line-height:1.6;
     background:var(--green-soft);color:var(--ink);margin-bottom:16px;
   }
+  .redline{
+    border-radius:12px;padding:14px 16px;font-weight:700;font-size:14.5px;line-height:1.6;
+    background:var(--warn-soft);color:var(--warn);margin-bottom:16px;
+  }
+  .redline[hidden]{display:none}
   .verdict .foodname{color:var(--green-dark)}
   .adjusted{
     display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink-2);
@@ -405,6 +410,7 @@
 
       <div id="results" hidden>
         <div class="verdict" id="verdict"></div>
+        <div class="redline" id="redline" hidden></div>
         <div class="adjusted" id="adjusted"></div>
 
         <div class="metric">
@@ -488,6 +494,11 @@
           <tr><td>脂質</td><td class="num">〜10g</td><td><span class="b good">軽め</span></td></tr>
           <tr><td>脂質</td><td class="num">10〜22g</td><td><span class="b good">標準</span></td></tr>
           <tr><td>脂質</td><td class="num">30g〜</td><td><span class="b high">その食は多め</span></td></tr>
+          <tr><td>エネルギー</td><td class="num">1,000kcal超</td><td><span class="b high">赤信号</span></td></tr>
+          <tr><td>脂質</td><td class="num">40g超</td><td><span class="b high">赤信号</span></td></tr>
+          <tr><td>飽和脂肪酸</td><td class="num">10g超</td><td><span class="b high">赤信号</span></td></tr>
+          <tr><td>脂質の割合</td><td class="num">40%超</td><td><span class="b high">赤信号</span></td></tr>
+          <tr><td>お菓子</td><td class="num">300kcal超</td><td><span class="b high">赤信号</span></td></tr>
         </tbody>
       </table>
       <div class="formula">
@@ -560,7 +571,8 @@
     if(f <= 10) return {label:'軽め', cls:'good', note:'1食分として軽めの範囲です。'};
     if(f <= 22) return {label:'標準', cls:'good', note:'1食の標準範囲（15〜22g前後）に収まっています。'};
     if(f < 30) return {label:'やや多め', cls:'mid',  note:'標準範囲を少し超えています。その食は他のおかずを軽めにするとバランスが取れます。'};
-    return {label:'多め', cls:'high', note:'30g以上はその食だけで多めです。1日の目安（約44〜67g）の半分近くになります。'};
+    if(f <= 40) return {label:'多め', cls:'high', note:'30g以上はその食だけで多めです。1日の目安（約44〜67g）の半分近くになります。'};
+    return {label:'赤信号', cls:'high', note:'40g超は赤信号です。1日の脂質目安の半分以上をこの1品で取ることになります。'};
   }
 
   function calc(){
@@ -616,8 +628,8 @@
       var rn;
       if(ratio < 20) rn = '脂質控えめな構成です（1日の目安は摂取エネルギーの20〜30%）。';
       else if(ratio <= 30) rn = '脂質の割合は目安（20〜30%）の範囲内で、バランスの良い構成です。';
-      else if(ratio <= 45) rn = 'やや脂質寄りの構成です。グラム数だけでなく割合でも見ると印象が変わります。';
-      else rn = 'カロリーの半分近くが脂質という、脂質に偏った構成です。少量でも油断しやすいタイプです。';
+      else if(ratio <= 40) rn = 'やや脂質寄りの構成です。グラム数だけでなく割合でも見ると印象が変わります。';
+      else rn = '脂質の割合40%超は赤信号です。カロリーの半分近くが脂質という、脂質に偏った構成です。';
       $('ratioNote').textContent = rn;
     }
 
@@ -631,6 +643,19 @@
     else if(pj.cls === 'low' && fj.cls === 'good') v += '脂質は問題ありませんが、タンパク質は他の食品で補いたいところです。';
     $('verdict').innerHTML = v;
 
+    /* red lines: 2026-12-07 chat — 1食1,000kcal超 / 脂質40g超 / 脂質割合40%超 / 飽和脂肪酸10g超 */
+    var reds = [];
+    if(K !== null && K > 1000) reds.push('エネルギー ' + fmt(K) + 'kcal（1食1,000kcal超）');
+    if(F > 40) reds.push('脂質 ' + fmt(F) + 'g（1食40g超）');
+    if(ratio !== null && ratio > 40) reds.push('脂質のカロリー割合 約' + Math.round(ratio) + '%（40%超）');
+    var satV = num('satfat');
+    if(satV !== null && satV * f > 10) reds.push('飽和脂肪酸 ' + fmt(satV * f) + 'g（1品10g超）');
+    var rl = $('redline');
+    if(reds.length){
+      rl.hidden = false;
+      rl.innerHTML = '🚨 赤信号：' + reds.join(' ／ ') + ' — この1品はやめとく／組み直す候補です。';
+    } else { rl.hidden = true; rl.innerHTML = ''; }
+
     /* optional */
     var sat = num('satfat'), salt = num('salt'), carbs = num('carbs');
     var anyOpt = (sat !== null || salt !== null || carbs !== null);
@@ -640,8 +665,9 @@
       var sv = sat * f;
       $('satfatVal').textContent = fmt(sv);
       var share = K !== null && K > 0 ? sv * 9 / K * 100 : null;
-      $('satfatNote').textContent = share === null ? '目安は総エネルギーの7%以下' :
-        (share <= 7 ? 'この食品のエネルギーの約' + fmt(share) + '%（目安7%以下）' : 'この食品のエネルギーの約' + fmt(share) + '%で、目安（7%以下）を超える割合です');
+      $('satfatNote').textContent = sv > 10 ? '赤信号：10g超です。1日の上限目安（約15g）の大半をこの1品で取ります。' :
+        (share === null ? '目安は総エネルギーの7%以下' :
+        (share <= 7 ? 'この食品のエネルギーの約' + fmt(share) + '%（目安7%以下）' : 'この食品のエネルギーの約' + fmt(share) + '%で、目安（7%以下）を超える割合です'));
     } else $('satfatItem').hidden = true;
     if(salt !== null){
       $('saltItem').hidden = false;
