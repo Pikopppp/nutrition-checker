@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="食品パッケージの栄養成分表示を入力すると、タンパク質・脂質を1食の目安と比べて判定するWebアプリです。" />
+<meta name="theme-color" content="#178a4c" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#111713" media="(prefers-color-scheme: dark)" />
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="icon" type="image/png" sizes="512x512" href="icon-192.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="栄養成分チェッカー" />
+<title>栄養成分チェッカー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f7f4;
+    --surface:#ffffff;
+    --surface-2:#eef3ee;
+    --ink:#1c2b22;
+    --ink-2:#4a5d51;
+    --ink-3:#7a8d80;
+    --line:#dce5dd;
+    --green:#178a4c;
+    --green-dark:#0f6b39;
+    --green-soft:#e2f2e7;
+    --protein:#0e7c86;
+    --protein-soft:#dff2f3;
+    --fat:#d97706;
+    --fat-soft:#fdf0dc;
+    --warn:#c2410c;
+    --warn-soft:#fde8dd;
+    --good:#178a4c;
+    --radius:14px;
+    --shadow:0 1px 3px rgba(20,40,28,.07),0 8px 24px rgba(20,40,28,.06);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#111713;
+      --surface:#1a221c;
+      --surface-2:#232d26;
+      --ink:#e8f0ea;
+      --ink-2:#b3c4b8;
+      --ink-3:#849a89;
+      --line:#2e3b32;
+      --green:#3cb371;
+      --green-dark:#5cc488;
+      --green-soft:#1d3325;
+      --protein:#3db8c4;
+      --protein-soft:#17363a;
+      --fat:#e8a33d;
+      --fat-soft:#3a2c14;
+      --warn:#f08a5c;
+      --warn-soft:#3d2418;
+      --shadow:0 1px 3px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Noto Sans JP",-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+    line-height:1.65;font-size:15px;
+  }
+  button,[role="button"],select,input{font-family:inherit}
+  button,select,input[type="number"],input[type="text"]{min-height:44px}
+  .wrap{max-width:1060px;margin:0 auto;padding:20px 16px 56px}
+
+  /* ---------- header ---------- */
+  header{padding:10px 0 18px}
+  header h1{font-size:clamp(24px,5vw,34px);font-weight:900;letter-spacing:.01em;margin:0 0 6px;line-height:1.3}
+  header h1 .accent{color:var(--green)}
+  header p{margin:0;color:var(--ink-2);font-size:14.5px;max-width:640px}
+  .steps-mini{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .steps-mini span{
+    background:var(--surface);border:1px solid var(--line);border-radius:999px;
+    padding:6px 12px;font-size:12.5px;font-weight:700;color:var(--ink-2);
+  }
+  .steps-mini b{color:var(--green);margin-right:4px}
+
+  /* ---------- install (PWA) ---------- */
+  .install-card{display:flex;gap:16px;align-items:flex-start;margin-bottom:20px}
+  .install-card[hidden]{display:none}
+  .install-icon{width:56px;height:56px;border-radius:14px;flex:none}
+  .install-body{flex:1;min-width:0}
+  .install-card p{margin:0;color:var(--ink-2);font-size:13.5px}
+  .install-done{margin-top:10px;font-weight:700;color:var(--green-dark)}
+  .install-steps{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;margin-top:14px}
+  @media (max-width:640px){.install-steps{grid-template-columns:1fr}}
+  .install-steps h3{font-size:13px;font-weight:900;margin:0 0 2px}
+  .install-steps ol{margin:0;padding-left:20px;font-size:12.5px;color:var(--ink-2)}
+  .install-note{margin-top:12px;font-size:12px;color:var(--ink-3)}
+  @media (max-width:520px){.install-card{flex-direction:column;gap:10px}}
+
+  /* ---------- layout ---------- */
+  .layout{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+  @media (max-width:860px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+  .card h2{font-size:16px;font-weight:900;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+  .card h2 .num{
+    width:26px;height:26px;border-radius:8px;background:var(--green);color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none;
+  }
+  .card .sub{color:var(--ink-3);font-size:12.5px;margin:0 0 14px}
+  .result-card{position:sticky;top:16px}
+  @media (max-width:860px){.result-card{position:static}}
+
+  /* ---------- form ---------- */
+  label.flabel{display:block;font-size:13px;font-weight:700;color:var(--ink-2);margin:16px 0 6px}
+  label.flabel:first-of-type{margin-top:4px}
+  .optional-tag{font-weight:500;color:var(--ink-3);font-size:11.5px;margin-left:4px}
+  .field{display:flex;align-items:stretch;gap:0}
+  .field input{
+    flex:1;min-width:0;border:1.5px solid var(--line);border-radius:10px 0 0 10px;
+    padding:10px 12px;font-size:17px;font-weight:700;color:var(--ink);background:var(--surface);
+    outline:none;-moz-appearance:textfield;appearance:textfield;
+  }
+  .field input::-webkit-outer-spin-button,.field input::-webkit-inner-spin-button{-webkit-appearance:none}
+  .field input:focus{border-color:var(--green)}
+  .field .unit{
+    border:1.5px solid var(--line);border-left:none;border-radius:0 10px 10px 0;
+    background:var(--surface-2);color:var(--ink-2);font-weight:700;font-size:13px;
+    display:flex;align-items:center;padding:0 14px;flex:none;
+  }
+  input.textin{
+    width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;
+    font-size:15px;color:var(--ink);background:var(--surface);outline:none;
+  }
+  input.textin:focus{border-color:var(--green)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid2>*{min-width:0}
+  .layout>*{min-width:0}
+  .card{min-width:0}
+  .field{min-width:0}
+  @media (max-width:520px){.grid2{grid-template-columns:1fr}}
+  .grid2 .flabel{margin-top:0}
+  .opt-fields{margin-top:16px;border-top:1px dashed var(--line);padding-top:4px}
+
+  /* segmented */
+  .seg{display:flex;background:var(--surface-2);border-radius:10px;padding:4px;gap:4px}
+  .seg button{
+    flex:1;border:none;background:transparent;border-radius:8px;padding:8px 4px;
+    font-size:13px;font-weight:700;color:var(--ink-2);cursor:pointer;min-height:40px;
+  }
+  .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chips button{
+    border:1.5px solid var(--line);background:var(--surface);color:var(--ink-2);
+    border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;min-height:40px;
+  }
+  .chips button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:#fff}
+  .amount-row{display:flex;gap:10px;align-items:stretch}
+  .amount-row .field{flex:1}
+  .hint{font-size:12px;color:var(--ink-3);margin:6px 0 0}
+
+  /* samples */
+  .samples{margin-top:20px;border-top:1px dashed var(--line);padding-top:14px}
+  .samples p{font-size:12.5px;font-weight:700;color:var(--ink-3);margin:0 0 8px}
+  .samples .chips button{font-weight:500;font-size:12.5px;min-height:38px;padding:6px 12px}
+  .reset-btn{
+    margin-top:16px;width:100%;border:1.5px solid var(--line);background:var(--surface);
+    color:var(--ink-2);border-radius:10px;font-weight:700;font-size:13.5px;cursor:pointer;min-height:44px;
+  }
+  .reset-btn:active{background:var(--surface-2)}
+
+  /* ---------- results ---------- */
+  .empty-state{text-align:center;padding:34px 12px;color:var(--ink-3)}
+  .empty-state .big{font-size:15px;font-weight:700;color:var(--ink-2);margin-bottom:4px}
+  .verdict{
+    border-radius:12px;padding:14px 16px;font-weight:700;font-size:15.5px;line-height:1.6;
+    background:var(--green-soft);color:var(--ink);margin-bottom:16px;
+  }
+  .verdict .foodname{color:var(--green-dark)}
+  .adjusted{
+    display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink-2);
+    background:var(--surface-2);border-radius:10px;padding:10px 14px;margin-bottom:18px;
+  }
+  .adjusted b{color:var(--ink);font-size:14px}
+
+  .metric{margin-bottom:22px}
+  .metric-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .metric-name{font-weight:900;font-size:15px}
+  .metric-name .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+  .metric-val{font-size:22px;font-weight:900}
+  .metric-val small{font-size:13px;color:var(--ink-2);font-weight:700}
+  .badge{
+    display:inline-block;border-radius:999px;padding:3px 12px;font-size:12.5px;font-weight:900;vertical-align:2px;margin-left:8px;
+  }
+  .badge.good{background:var(--green-soft);color:var(--green-dark)}
+  .badge.mid{background:var(--fat-soft);color:var(--fat)}
+  .badge.high{background:var(--warn-soft);color:var(--warn)}
+  .badge.low{background:var(--protein-soft);color:var(--protein)}
+  .bar{position:relative;height:14px;border-radius:7px;background:var(--surface-2);margin:10px 0 4px;overflow:visible}
+  .bar .zone{position:absolute;top:0;bottom:0}
+  .bar .zone:first-child{border-radius:7px 0 0 7px}
+  .bar .zone.last{border-radius:0 7px 7px 0}
+  .bar .marker{
+    position:absolute;top:-5px;width:4px;height:24px;border-radius:2px;background:var(--ink);
+    transform:translateX(-2px);transition:left .25s ease;
+  }
+  .bar .marker::after{
+    content:"";position:absolute;top:-6px;left:50%;transform:translateX(-50%);
+    border:5px solid transparent;border-top-color:var(--ink);border-bottom:none;
+  }
+  .bar-scale{display:flex;justify-content:space-between;font-size:11px;color:var(--ink-3)}
+  .metric-note{font-size:13px;color:var(--ink-2);margin:6px 0 0}
+  .daily-share{font-size:12.5px;color:var(--ink-3);margin-top:2px}
+  .daily-share b{color:var(--ink-2)}
+
+  /* fat ratio */
+  .ratio-box{
+    display:flex;gap:16px;align-items:center;background:var(--surface-2);
+    border-radius:12px;padding:14px 16px;margin-bottom:22px;
+  }
+  .ratio-num{font-size:34px;font-weight:900;line-height:1;flex:none}
+  .ratio-num small{font-size:16px}
+  .ratio-box .rlabel{font-size:12px;font-weight:700;color:var(--ink-2)}
+  .ratio-box .rnote{font-size:12.5px;color:var(--ink-2);margin-top:2px}
+  .ratio-bar{flex:1;min-width:120px}
+  .ratio-track{height:12px;border-radius:6px;background:linear-gradient(to right,var(--protein) 0%,var(--protein) 20%,var(--green) 20%,var(--green) 30%,var(--fat) 30%,var(--fat) 45%,var(--warn) 45%,var(--warn) 100%);position:relative;opacity:.9}
+  .ratio-track .marker{position:absolute;top:-4px;width:4px;height:20px;border-radius:2px;background:var(--ink);transform:translateX(-2px);transition:left .25s ease}
+  .ratio-scale{display:flex;justify-content:space-between;font-size:10.5px;color:var(--ink-3);margin-top:3px}
+
+  .opt-results{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:6px}
+  @media (max-width:520px){.opt-results{grid-template-columns:1fr}}
+  .opt-item{background:var(--surface-2);border-radius:10px;padding:10px 12px}
+  .opt-item .oname{font-size:12px;font-weight:700;color:var(--ink-2)}
+  .opt-item .oval{font-size:17px;font-weight:900}
+  .opt-item .oval small{font-size:12px;color:var(--ink-2)}
+  .opt-item .onote{font-size:11.5px;color:var(--ink-3)}
+
+  /* ---------- reference ---------- */
+  .ref{margin-top:20px}
+  .ref-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media (max-width:860px){.ref-grid{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}
+  th{font-size:12px;color:var(--ink-2);background:var(--surface-2)}
+  th:first-child{border-radius:8px 0 0 0}th:last-child{border-radius:0 8px 0 0}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td .b{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;font-weight:700}
+  .b.low{background:var(--protein-soft);color:var(--protein)}
+  .b.good{background:var(--green-soft);color:var(--green-dark)}
+  .b.mid{background:var(--fat-soft);color:var(--fat)}
+  .b.high{background:var(--warn-soft);color:var(--warn)}
+  .formula{
+    background:var(--surface-2);border-radius:10px;padding:12px 14px;font-size:13.5px;margin-top:12px;
+  }
+  .formula code{font-family:ui-monospace,Menlo,monospace;font-weight:700;background:var(--surface);padding:2px 7px;border-radius:6px;border:1px solid var(--line)}
+  .note{font-size:12px;color:var(--ink-3);margin-top:12px}
+  .steps-list{margin:10px 0 0;padding:0;list-style:none;counter-reset:st}
+  .steps-list li{padding:10px 0 10px 40px;position:relative;border-bottom:1px dashed var(--line);font-size:13.5px;color:var(--ink-2)}
+  .steps-list li:last-child{border-bottom:none}
+  .steps-list li::before{
+    counter-increment:st;content:counter(st);position:absolute;left:0;top:9px;
+    width:26px;height:26px;border-radius:50%;background:var(--green-soft);color:var(--green-dark);
+    font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;
+  }
+  .steps-list b{color:var(--ink)}
+  footer{margin-top:26px;text-align:center;color:var(--ink-3);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>栄養成分<span class="accent">チェッカー</span></h1>
+    <p>食品パッケージの栄養成分表示を入力すると、1食の目安と比べて「タンパク質はしっかり？」「脂質は多め？」をその場で判定します。コンビニやスーパーで食品を選ぶときにどうぞ。</p>
+    <div class="steps-mini" aria-hidden="true">
+      <span><b>1</b>単位を確認</span>
+      <span><b>2</b>1食の目安と比べる</span>
+      <span><b>3</b>脂質の割合と質も見る</span>
+    </div>
+  </header>
+
+  <!-- ===== install ===== -->
+  <section class="card install-card" id="installCard" aria-label="ホーム画面に追加">
+    <img class="install-icon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAAYyElEQVR4nO2deZgU1bXAzzm3epnunu5ZmBmGTXZQARVcQcnmGkVQSFxioiYm5ml8mpdEEzWKSYxPsvq+LJoYt7ivKIZoNAYMLomAqKCyiICsw2zdM71W3XveHzUzAjOMhKKnqnru7+Pz4xuH7lvVvz733O0U1s07AzSa/YXcboDG32iBNI7QAmkcoQXSOEILpHGEFkjjCC2QxhFaII0jtEAaR2iBNI7QAmkcoQXSOEILpHGEFkjjCC2QxhFaII0jtEAaR2iBNI7QAmkcoQXSOEILpHGEFkjjCC2QxhGG2w3oAUIEQLdb4UFYMbvdhj3xkEACCRAtZWXNgmTldnM8h0AKGgGDDGD2zv3xhEB2yEnl0xarinBs7IBhFeEYsA5DnTAAQmuufVNyR3M2ZSCVh6IeCUjuCySIcmahIK3pw484b+KJxw2ZMDRRFxTuN8xrFKT1UXLHa5tXPvTOiy9vWBEURjgQlMrlUITuno03SCTz6aHxmp9+7puzDp7e9XMG979bXgN3Ccjz33v52r/f/lFqZyIUtZR0s1UuCmSQaM21TRk0/uE5P6ovr1asmBmREHe7WRobBmYGZoWIhLStrencx29YtvX9inC5iw65NownpLZCZmLtqKfOvaW+vNpSkpAECULU9vQIAhKiIEFIlpL15dVPnXvLxNpRbYUMoXufo1tvzKwCZNw+4+qqsrilpEHCrZb4EYOEpWRVWfz2GVcHyGD3BmXuCGSQaM62fXXyGYcNHG1qe/YLg4Sp5GEDR3918hnN2Ta37qELAiGgKa3aWOW3jp7NzMK98Ot3BBIzf+vo2bWxSlNarnT9Lnx4RNhuZqcNmzgsUccdk0Ca/YEQGWBYom7asIntZpaofwiEgJaUR9aPZ2DlmRlVn6JYMfCR9eMtKftLBGJmg8TBNcMR9IDLKfY9PLhmuEGC3ZiYdnMY79Zblx79cRivKQ20QBpHaIE0jvCNQFJKV5LEvoeZpXRzffQ/wjcCCSEQseQdYmZEFMI3U/Ne33bTZcydf777yQXz05k0EZXsXg8EpVQ0Ej17xqxLvnxxx8+8PdHqA4GI6Jq51/3yd7dVxBOACKUdhBCB+cXFL61b/8Gtc29WSmmB9h+lFBGtePutP973p8H1g2CXgFTCIGI0Gv3jfX867+wvHj7pMPsmuN2oveJtgVgR0NIVy0zLQkBLWm63qI8whGFa1tIVyw6fdJh9E9xu0V7xbsu66A+5c3fsbNrtVnwyPhBI42W0QBpHaIE0jtACaRyhBdI4QgukcYQPBOqHY3gbX1y4DwQyhIGIvpgUOVDY12v4oUCAp5to79ScPu34WCRaMAvBQLA/bMInpIJZiEWi06cdD57f++ttgYiUUiOHj7zxmuu/d8MPiBABS7vugn2BSvHPfnTLyOEjPb4QBh4XCDod+ubFXz/04EOeePqptvY2IipVgxBAKVUeK58986wTjp3mfXvA+wJBp0MnHDvthGOnud2WvsMX9oAvBAIAIpJKlnTftTsIwif1AvwhEIBvbmh/wwdBUuNltEAaR2iBNI7QAmkcoQXSOEILpHGEFkjjCN/MAwEAA/j6VGFJbijwh0AMoJQSRODnz4CZFYDw8yV0xwcC2Q9dEUQ5y8qapk+r4jFAZVlYACjmUqor6nWB7PN1Ocu68fl/zF/1fta0CP23JoYAinnMgOrrT5z+mVEjSskhzwsEYEp5/oNPPLX87Ug04nZz9h8E/McHG17ZsOmZi88/eewoyVwafZmnBZKKBeHf1nzw1IqVAyoSllLs36eIMVdHy5rT2R+9sOjEMSP9eQ094GmBbF02tLQSkeKu56v5rgfrwJQqFDAa01lTypBh+ParsBs+mAdCn5xP2CeY/fsF6BFPC2R/QQfH4x1PEfM5AlEqroqUGUTM7PvrAQCPd2GCiJlPGTf6iCGD3vxoS2Us6t9QhAgFKQu53H8dd5QgkkrpJLovYICygPHIBV+45NGn//XRZkv584uLwAzVZeEbZn3+y1MOU8zCD/ud9wWvC0SIzDxmQNXiyy5evmVbKpcXhP4LQwhK8cF1NXWxKJfQJBB4XyAAQER75m3y4Hq32+KUkpn+6cIHAkHnM8UU+zcFAgAgLLWFMPCLQDaknw7lPUokldO4hRZI4wgtkMYR/smBlAQAz2woY2ZGEiWxnOUInwjEDB472txpcmksie4/fhCIFSC1r5yfXPaAyqcQ0f31SAxEDz6t4thvoAj0c4c8LxArQGp64aaGp+ei4aFPKrX8L5nVfx30lSdQBADBQy3rW7wtECtAyu9Y1fj8TSIWQhLeKU8mokZy2V9iE+5PHP01VhI91sP2GZ4WiFkhUuaDRarARlCw8tbTeihI6TXPJ47+Wj8NPgDgj2G8srzaQaiOsWE/xgcCUagcgD0zgO8EEZgwGHO7HS7j6S4MUQBAdPznjURCZZIUjoFHyvwispIsVfyI86F/D8M8LRAgAiujfGD9ufdue+BCqy3pdoM+Bg2onXFDdNwpwKrfZtDgdYEAAAlYxQ6dOfzqt9vfma9ySXB5HggBGCgYHXdSePBkYAZvFwIvNp4XCDocClQMqzzhv91uyu6w6uf2gD8Egg6H2CMJEAAAIJK2B3wjEAAgof7AvIf+SDSO0AJpHKEF0jjCPzlQKZ2Q3wME/54W8IdA9lRvSdYY9Dv+EAgB8ma+KdlsSQvRhydTe8KeDyXEynhlNOzX2ln+EKgp1bx601rTMt1uSFGgbRtHDBo+pGaQXc/P7eb8Z/hAINMy12xaJ6UMGAG321IUmHn9lg8TkXh5NOY7hzwtkH03m1MtBasQMAKlmkQjIgM3JHeWR/23OcQHw3irf2zaUspDCzX7jg8E8u8Qtz/g6S7MpiKWIBS+Sw72HQRk5srySrcbsj94WiBEZOZIuOyggUPXb/3QF08x3g+klPUD6qvjleDDuS5PCwSdCeawuiHRskhDy04ppdsbyg4gCMAIWJ2oGlhV69NtsV4XCDpzoOp4VXW8yu22aPbEBwLZ2GN4OyC53ZYDCNrl1H3Xc3XhG4G6bnHJDcr8fUGlmZZq+gwtkMYRWiCNI3yTA4GdbXo8gfbz1rD9w08C9b9Pxwf4SaD2bLslJaInn3mJwMyGMGJlUbeb0qf4Q6BsPrvmo3WpTDuzQkBP+gMMTEjxaHzcsNGhQMjhCzIzA/Pu3ba9rxft/3gDHwiklHpvw5pUpi0YCACTV4thdLSqOdX8/sY1k0ZN2L/PWDErVoRISL102cwsWXnhoS2eFqhjQ1lba1u2LRQIqo+PNnswBoHdqmAgmEynkulURSzBwPuetdn7gYiIUABAKpfe0rJjR6pp/c7NuUIeEYloVM2QmvKqIZV11bEKAwUAmEqCqxuJPC2QTb6QB/D+AOxjmNlu8z7GSvuLYe81WL9z83MrX3lx1WvvbFnb2NaaNXOWlAoYABDAICMUCFRF4uPrR35q3JGnHzZ90pCxne9arMvpHR8I5LnaZPvAvvdfUklBAgCWrF3+25cefvHd15vSyQAJQwipWLJi+PgZe4pVwTIb2lu3rX7jb6teu2XhnceNnPSdUy7EsADhztjCBwLFwhFPJj17hZAi9jGdXlttLw8LEm99tPqmp3//3MolppRlwbBBwlIyGio7aMDgoZV1o2uHhQJBAFCs1u7YuLmlYWPjluZ0yn7m4aLVS/+5dvmw2sERQ6gQQ5/3Zp4WyP4eJ2Lx2soB25t2+OJURt4sDKkZZA/me0mAFCtCAoCfPXfPzQv+kC5kY6FI3moXiGdP/tznJ00/esSE0bVDDbHnB8TMm5q3L92w6vmVrzz71uL2XCYYiGxt3EGIqjwcqIoBIfTh6QNPC9TFuKFjwsFQY7JZKenhaMREYmjt4GF1Q3v/PamUIGpJpy6++4dPL3uxqrwKERHxu6dcdOG0Mw8ZNKrrNxUrtYsN9ujsoOr6g6rrZ085cVPztkf+/fxvX3poY9O2ymhcteXzOStYW44hA1QfOYR1887om3fqQiC15tofP+fm08Yca9/KffyHSinlpRpT3SEi+qQiRvYlr9+5ecZtl7+/fUNVNNHY1jLj8E/fMufKQweNBgClFAPbSnWPYWxPEbECADt52tra8OMFd9z58pOhQDAkApJVsC4uIkHuE4f8EYEAgJmJiDy/+tv75n/FHfac8stLNzVtLw9H0/nsr8+75sqTLgAAS0lC7H3rd0eNABTQORs0qKL291/+4YmHHHf5/T9pSicT4VhhezI4MEGRYB/EIa9/Hl14Z+61d3ppp501t+cz597+vQ2NW8uCoUgw/OTlv7rypAskK8XKIPGJAWyP9zJISCULljl7yokvX3PvIfUjW7NtgkShIcUF2QcDWN8IVALYifMVD9zyxocr42VRBHj+f+44deLxprQEfnLft5fXZEEiaAS2tzdVxhMvf//eo4Yd0pZPE2OhIdUH2bRvujC/Y8/3PPSvhff886maeHVrJvXE5b+aOGSMKa1At6HWPmIb+d7ODXMX3bVs6+qMmZ04cNSJR39qR6qpIdNq5IXZkg5Wx1hy8QYeWqC+QLFCpG2tO7/76C8qoomd7c1zz7xsxuGfdmKPZCWQVmxfO+PBq3emW+OhCAIu2fD2m9vXHTR4YOPqJBgok1kZCVI4WLxQpLuwvoCZCfH//v7A1paGgjSPGTnx2jO+LpU09rfEPTMjQNbMX7pgXmuurTZaIVAgYkU4hoq3qNZBA+st00REqzVb1HkPLVDRYWZBYktLw91L5ici5UqpeXO+Ywee/R4ZSFaE9I0Ft76z44OKUKwgLXutULISRJl8bvL4iUOrBualqbKmyhSAiiWRFqjoSFYAcN+rz+xINmcKuVMnHj993BSplNjf8GMpaZCYu+iuR1e+VFUWN3evXoKI2UKupqL6q8eflc22CyLZliteDNICFR2BZErr8aV/i4TCzPz16bMZeL9Xz2177l2xcN6S+6sjie61bwhQIdREKr4y7cx4rMJiqbKmMmWROjItUHGRrBBx+cb33tv2ITNPGDz6pEOPA4au8KOY5T7PsEulDBKLN7x55V9vi4ci3be4IKKprGggfObYaXWJ6pMOmdqeyyCjyhSKNJGmBSou9uTh4tVLc1Yhb5nTx00JCMPu1JhZMROiICIkBla9jpXs/GZN00fnPT43QIZd8mbXX7DXPVL5zK9Pu3JS3WhmPnXCVKUkIsicWaRxmB7GFxd71+nSDasEkmKeOupw6CwIZG9sXte8eXOyoTZWeUjNCMSPV+n3QLESSI2Z1jmPXJc185FgSHbbiIiIrbm2357+nYsO/7w9QXDUiInRcFSxwoIEVsVYh9YCFRF7TVRK+WHjFkEUNUITh4zp/DltbWv89nO3Ld6wIlPIhYzglEHjfn3aleMHHGRP8Oz2OswAkDXzX37yxx+0bKkMl3dPfQwSO9Ot1xx/wcVHnG51ThCMrh1aX1GzpaUhTMQWY4AO+ISQ7sKKCwKmC7nmdAoAKiLldfEBdm3oxkzyrIevffLdlxExFooEhFi88c0zHvjeuzs/FEhy95RIMRPSt5+77e/rl1aF4z3a05RNzjn00z/67CWWkoLILmMSDZUNSgwwpQUMRdo6rQUqInbk2J5qakknmaEmXlUdSyilCOm21x9duvXdwfEBzGxv+hlQVtGYSc588PubUw27OmQL8fNXHvzT8mfrYlVmt2efGyRac+3HDDn0rpnX2j2dnQzZu/SHVg20pIUMylLFGIhpgYrOrp8aAxNRQVovrn8jEYrl5cel001lxYJl29ubz398bnM2JZAUK7szenjli9e99IfaWJUp97RHELUVMsMrBj44e27ICEK3I2PFPoygBSo6irmrOhYCIoBkmTZz3cfVlpKJcHTp1vfPevgHzdkUA9iD9sue/UVluLz7UJ8QC5ZZHozcd/YNg8oH9HhSTGBxHwisBSo6kWAoHAgCQK6Qz1smM4dFcFTl4LxVEN0GXJaS1WWJf2957+yHrxVI65o3XzT/ZgQgpO6DdmbIS/OOGVdPrh9rKbnHq9mCtucz9l9KbR7ILxvEnGBfY128ujKaQIQdqaadbc32VtVLp8w0lVQ9xQxTWdVlidc3r7rk6VsuXTBvR3tzWSDUPfwIoqZs6henXHH62Kmmsrqvy9pzSxubtgaEwQhoUDF6MwI7rPbhHySSwBtbtzGwj44L7gf2fI8hxMBENTOkcumNTVsBwJTWqWOO/fnJ30rm0lL1MPFjKau6LP7Iyr+/uW1tZbjc7DbsCghje3vzt4/74tennGkpGaAeDm8AwI5k07ZkY1AEgBANsvfDHtg/hsoUinYDe0YRcaawdMOqS4+cVfJxSLESJMbXj3h5zTLTtN74cNXU0UcgomR1xTFzJtSO/NITcwvSDIrAHjFGsoqHogwsWe1xjwJkNLS3nDPhszd/7tK9nUpQzAJx5ZZ1O1Mt5eEII6jcngn4AcFQ7blivG4vmEBhCS+veqPtjHQsFCnhEvTQuWQ6bfQRdyx6zBBiydplV510gX06x1LyMyMm/2nmtec/MddSlkFij6UM2dMCWdeg/Xenf08QMfd8+swO7f9cu9yyTEJSCKo9X4zzzy50YYxcFgyva/zontcX2N/FA35V3sFObD819sjqWEXQMF5Zu2Jr605EYmaDhKnkaWOOfXD2jVIptQ9fJIGUNfMDy6semHNjIhy196nt7TdNaf317X8GgyHFCgUBHfj+C9x6ErtkVR6O/uof9ze0NdsTHq40ow9ARMVqSFXdCWMmm5a1PdX059cWYGd0CXQ4dNxds65N5tqx18OsiGgpiYiPfeEnQ+O1PSZPNlJJRHxh1evLNqyKBSMMgKIoGTS4NQpj5rAR3Ny646onfo6I3FmhoiSx89mLps20lIyFIve9+kwmn6POiukBEpayZo4/Yd7JlzdnU4g9O4SACJA2c/eedf3h9WPs6ene3/eOxY8iEgB3pM/FwbVhvKVkVSTx6PK/XfbIT+1DLZaSJamRIMHMp0064ZiRExWrd7eu/9UL9xFS13K6QYal5BXHzJl38uWtufYeeyVB1JhJ/vRzl54+dqrV62Zq+/jHM28uenbFokQkJllRQBRvsIvVV3+6WK+9DwgSzenk6RNO+OXs74ysHmz/UCpVYsN7qaRBxpPLXvzib66sSlRLJV+99oFDBo1USnWdQ7W1uHXJ/Te8dGddrLKwy6pFQBg7062XHjnzttOu6t0euzBeez579I/P3dS0PWwEIUAUMkpWIAAwSLRkUjXlVV87btY5U04+eOCIXvIAv3PRndc/9O+FhHTEQeMXXX23IEHYsXrFwPaGw3Me++ET7y6qjw3gjrpSuL296fSxU+ef97/2YsXe7g8DWNIKCOPiu354z5L51bEKi5URCRb1itwXCAAECVOayWx7ZSQ+tnbYhPrRNeWV3qyEuL8gs0KkrS0Nj7y2MBosa2xruXDazHu+9hPFCgDtbsvOltoKma/O/+mza17t+sdnjJ1696zrYsEy2PsMPnfEOXHrX+/6/mO/rI5VWlKKskCRJqA/vjAvCAQAiCiQLCWzZr5gmSWZDAGAYRjlImxmCwFhNLW33nDmN2+adTl0luyAXWozvPDBG0s2vQUAxw877KRRR0GvZRs6iuQh/fnVBZfcc2MkVMbMFBBF7bxsvCJQF4TkoSK2BxrFrECpvKUKUgjR3Nb8pakz/nDh3EgwbK+G2hvBundSe6vX2RV4AOCGp37zk2fvSETiwAACRVmgDzJJz21pVaxKK4HuAQoZACALsrq86oHXF67evvE3X/rBMSMnQWeFF0BQqmOh0I7NPSjFLFkZJAwSHzZuueqhW5958x9VsYRSCgSJcF/YAx6MQP0FBDsOGUKkcumQEbjsM+d899SLa8oroTOh7ior3vWPGDr2FtmxCgCyhdztix/72cK7drQ1V0bilpQYIBHqu1qAWiD3QGBLyZxJSIpVMtM2fMDgOUeedNHxsw7dpcrd3tjYtPXBfy186PWF72xZFwuVBY2gVJKCBgWLOOvTHS2QqyCAYpm3WCqDRM4spPPpRCR+2NBxx46cdMzIiSNqBg+pHGgfpFfMm1u2b2ra9uam919dt2L5xvcaUo3hYDgSLFNKAiGFAigO/LmLT7gCLZAXYKlUwQIFgshSMlPImVYBSYQDwepowj7GyszN6WSmkFfKEsKIBMMBEWClmIACAg0BbjzO2nNJdP8EDRIiyFJJSyFjLFRG4ah9dLU109a5mRUNISrKYoiomBlYIVPIIIMA0a3NeVogb8AAtkYGgQJWqmNhkNGgXeZyEBQCEiAJEvaGio7CrW41XAvkJToCDaBBaFDHT3Z1wx6QIX58XMftKQ8tkCfpLs1u/9dta3ZBH+vROEILpHGEFkjjCC2QxhFaII0jtEAaR2iBNI7QAmkcoQXSOEILpHGEFkjjCC2QxhFaII0jtEAaR2iBNI7QAmkcoQXSOEILpHGEFkjjiP8HbBTklCTLmoYAAAAASUVORK5CYII=" alt="" width="56" height="56">
+    <div class="install-body">
+      <h2>ホーム画面に追加できます</h2>
+      <p>追加すると、ホーム画面のアイコンからアプリのようにすぐ開けるようになります。</p>
+      <p class="install-done" id="installDone" hidden>追加できました。ホーム画面のアイコンから開けます。</p>
+      <div class="install-steps">
+        <div>
+          <h3>iPhone（Safari）</h3>
+          <ol>
+            <li>画面下の共有ボタン（□に↑のマーク）をタップ</li>
+            <li>下にスクロールして「ホーム画面に追加」を選ぶ</li>
+            <li>右上の「追加」をタップ</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Android（Chrome）</h3>
+          <ol>
+            <li>右上のメニュー（縦に並んだ3つの点）をタップ</li>
+            <li>「アプリをインストール」または「ホーム画面に追加」を選ぶ</li>
+            <li>「インストール」／「追加」をタップ</li>
+          </ol>
+        </div>
+      </div>
+      <p class="install-note">※ アプリ内ブラウザで開いている場合は、先にこのページをSafari／Chromeで開いてから追加してください。</p>
+    </div>
+  </section>
+
+  <div class="layout">
+
+    <!-- ===== input ===== -->
+    <section class="card" aria-label="栄養成分の入力">
+      <h2><span class="num">1</span>表示を入力する</h2>
+      <p class="sub">パッケージ裏面の「栄養成分表示」の数字をそのまま入れてください。</p>
+
+      <label class="flabel" for="foodName">食品名<span class="optional-tag">任意・メモ用</span></label>
+      <input class="textin" type="text" id="foodName" placeholder="例：サラダチキン、納豆、ポテトチップス" autocomplete="off">
+
+      <label class="flabel">表示の単位</label>
+      <div class="seg" role="group" aria-label="表示の単位">
+        <button type="button" id="modeServing" aria-pressed="true">1食分・1個あたり</button>
+        <button type="button" id="mode100" aria-pressed="false">100gあたり</button>
+      </div>
+
+      <div id="servingAmount">
+        <label class="flabel">食べる量</label>
+        <div class="chips" role="group" aria-label="食べる量">
+          <button type="button" data-mult="0.5" aria-pressed="false">半分</button>
+          <button type="button" data-mult="1" aria-pressed="true">全部（1つ分）</button>
+          <button type="button" data-mult="2" aria-pressed="false">2つ分</button>
+        </div>
+      </div>
+      <div id="gramAmount" hidden>
+        <label class="flabel" for="eatGrams">食べる量（g）</label>
+        <div class="amount-row">
+          <div class="field"><input type="number" id="eatGrams" inputmode="decimal" min="0" step="any" value="100"><span class="unit">g 食べる</span></div>
+        </div>
+        <p class="hint">表示が「100gあたり」のとき、実際に食べるグラム数を入れると自動で換算します。</p>
+      </div>
+
+      <label class="flabel" for="kcal">エネルギー</label>
+      <div class="field"><input type="number" id="kcal" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">kcal</span></div>
+
+      <div class="grid2" style="margin-top:16px">
+        <div>
+          <label class="flabel" for="protein">タンパク質</label>
+          <div class="field"><input type="number" id="protein" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div>
+        </div>
+        <div>
+          <label class="flabel" for="fat">脂質</label>
+          <div class="field"><input type="number" id="fat" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div>
+        </div>
+      </div>
+
+      <div class="opt-fields">
+        <div class="grid2">
+          <div>
+            <label class="flabel" for="satfat">飽和脂肪酸<span class="optional-tag">任意</span></label>
+            <div class="field"><input type="number" id="satfat" inputmode="decimal" min="0" step="any" placeholder="—"><span class="unit">g</span></div>
+          </div>
+          <div>
+            <label class="flabel" for="salt">食塩相当量<span class="optional-tag">任意</span></label>
+            <div class="field"><input type="number" id="salt" inputmode="decimal" min="0" step="any" placeholder="—"><span class="unit">g</span></div>
+          </div>
+        </div>
+        <div style="margin-top:12px">
+          <label class="flabel" for="carbs">炭水化物（糖質）<span class="optional-tag">任意</span></label>
+          <div class="field"><input type="number" id="carbs" inputmode="decimal" min="0" step="any" placeholder="—"><span class="unit">g</span></div>
+        </div>
+      </div>
+
+      <label class="flabel">1日の目安の基準</label>
+      <div class="seg" role="group" aria-label="1日の目安の基準">
+        <button type="button" id="sexM" aria-pressed="true">男性の目安</button>
+        <button type="button" id="sexF" aria-pressed="false">女性の目安</button>
+      </div>
+      <p class="hint">タンパク質の1日目安（男性65g／女性50g）と食塩の目安の計算に使います。</p>
+
+      <div class="samples">
+        <p>入力例で試す</p>
+        <div class="chips">
+          <button type="button" data-sample="egg">ゆで卵 1個</button>
+          <button type="button" data-sample="natto">納豆 1パック</button>
+          <button type="button" data-sample="chicken">サラダチキン</button>
+          <button type="button" data-sample="chips">ポテトチップス小袋</button>
+          <button type="button" data-sample="snack">小さなお菓子（80kcal）</button>
+        </div>
+      </div>
+
+      <button type="button" class="reset-btn" id="resetBtn">入力をリセット</button>
+    </section>
+
+    <!-- ===== result ===== -->
+    <section class="card result-card" aria-label="判定結果" aria-live="polite">
+      <h2><span class="num">2</span>判定結果</h2>
+      <p class="sub">入力すると自動で計算します。数値は「実際に食べる量」に換算したものです。</p>
+
+      <div class="empty-state" id="emptyState">
+        <p class="big">まだ数値が入っていません</p>
+        <p>左の欄にエネルギー・タンパク質・脂質を入れるか、<br>下の「入力例で試す」を押してみてください。</p>
+      </div>
+
+      <div id="results" hidden>
+        <div class="verdict" id="verdict"></div>
+        <div class="adjusted" id="adjusted"></div>
+
+        <div class="metric">
+          <div class="metric-head">
+            <span class="metric-name"><span class="dot" style="background:var(--protein)"></span>タンパク質<span class="badge" id="proteinBadge"></span></span>
+            <span class="metric-val"><span id="proteinVal">0</span><small> g</small></span>
+          </div>
+          <div class="bar" id="proteinBar">
+            <div class="zone" style="left:0;width:25%;background:var(--protein-soft)"></div>
+            <div class="zone" style="left:25%;width:12.5%;background:var(--surface-2)"></div>
+            <div class="zone" style="left:37.5%;width:25%;background:var(--green-soft)"></div>
+            <div class="zone last" style="left:62.5%;width:37.5%;background:var(--fat-soft)"></div>
+            <div class="marker" id="proteinMarker" style="left:0%"></div>
+          </div>
+          <div class="bar-scale"><span>0g 少なめ</span><span>10g</span><span>15〜25g しっかり</span><span>30g〜 多め</span><span>40g</span></div>
+          <p class="metric-note" id="proteinNote"></p>
+          <p class="daily-share" id="proteinDaily"></p>
+        </div>
+
+        <div class="metric">
+          <div class="metric-head">
+            <span class="metric-name"><span class="dot" style="background:var(--fat)"></span>脂質<span class="badge" id="fatBadge"></span></span>
+            <span class="metric-val"><span id="fatVal">0</span><small> g</small></span>
+          </div>
+          <div class="bar" id="fatBar">
+            <div class="zone" style="left:0;width:25%;background:var(--green-soft)"></div>
+            <div class="zone" style="left:25%;width:30%;background:var(--surface-2)"></div>
+            <div class="zone" style="left:55%;width:20%;background:var(--fat-soft)"></div>
+            <div class="zone last" style="left:75%;width:25%;background:var(--warn-soft)"></div>
+            <div class="marker" id="fatMarker" style="left:0%"></div>
+          </div>
+          <div class="bar-scale"><span>0g 軽め</span><span>10g</span><span>〜22g 標準</span><span>30g〜 多め</span><span>40g</span></div>
+          <p class="metric-note" id="fatNote"></p>
+          <p class="daily-share" id="fatDaily"></p>
+        </div>
+
+        <div class="ratio-box">
+          <div>
+            <div class="rlabel">脂質のカロリー割合</div>
+            <div class="ratio-num"><span id="ratioVal">–</span><small>%</small></div>
+          </div>
+          <div class="ratio-bar">
+            <div class="ratio-track"><div class="marker" id="ratioMarker" style="left:0%"></div></div>
+            <div class="ratio-scale"><span>0%</span><span>20〜30%が目安</span><span>100%</span></div>
+            <p class="rnote" id="ratioNote"></p>
+          </div>
+        </div>
+
+        <div class="opt-results" id="optResults" hidden>
+          <div class="opt-item" id="satfatItem" hidden>
+            <div class="oname">飽和脂肪酸</div>
+            <div class="oval"><span id="satfatVal"></span><small> g</small></div>
+            <div class="onote" id="satfatNote"></div>
+          </div>
+          <div class="opt-item" id="saltItem" hidden>
+            <div class="oname">食塩相当量</div>
+            <div class="oval"><span id="saltVal"></span><small> g</small></div>
+            <div class="onote" id="saltNote"></div>
+          </div>
+          <div class="opt-item" id="carbsItem" hidden>
+            <div class="oname">炭水化物（糖質）</div>
+            <div class="oval"><span id="carbsVal"></span><small> g</small></div>
+            <div class="onote" id="carbsNote"></div>
+          </div>
+        </div>
+        <p class="note">脂質が少なくても飽和脂肪酸や塩分が高い食品もあります。表示にあれば一緒に入れると、質までチェックできます。</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== reference ===== -->
+  <div class="ref-grid">
+    <section class="card ref" aria-label="目安表">
+      <h2>目安表（1食あたり）</h2>
+      <table>
+        <thead><tr><th>項目</th><th>量</th><th>感覚</th></tr></thead>
+        <tbody>
+          <tr><td>タンパク質</td><td class="num">〜10g</td><td><span class="b low">少なめ</span></td></tr>
+          <tr><td>タンパク質</td><td class="num">15〜25g</td><td><span class="b good">しっかり</span></td></tr>
+          <tr><td>タンパク質</td><td class="num">30g〜</td><td><span class="b mid">多め</span></td></tr>
+          <tr><td>脂質</td><td class="num">〜10g</td><td><span class="b good">軽め</span></td></tr>
+          <tr><td>脂質</td><td class="num">10〜22g</td><td><span class="b good">標準</span></td></tr>
+          <tr><td>脂質</td><td class="num">30g〜</td><td><span class="b high">その食は多め</span></td></tr>
+        </tbody>
+      </table>
+      <div class="formula">
+        脂質のカロリー割合の計算式<br>
+        <code>脂質(g) × 9 ÷ エネルギー(kcal) × 100</code>
+        <p style="margin:8px 0 0">例：80kcalのお菓子で脂質5gなら 5×9÷80＝<b>56%</b>。グラム数は少なくても、カロリーの半分以上が脂質という「脂質に偏った」食品だと分かります。逆に卵1個（脂質約5g）はタンパク質も含む普通の範囲です。</p>
+      </div>
+    </section>
+
+    <section class="card ref" aria-label="見方と1日の目安">
+      <h2>表示の見方・3ステップ</h2>
+      <ol class="steps-list">
+        <li><b>単位を確認。</b>「1食分」「1個」「100gあたり」のどれかを確認し、食べる量で計算し直す。</li>
+        <li><b>1食の目安と比べる。</b>タンパク質15〜20gあれば「しっかり」、脂質15〜22gに収まれば「標準」。</li>
+        <li><b>割合と質も見る。</b>脂質がカロリーの割に多くないか、飽和脂肪酸・塩分・糖質も一緒に高くないか。</li>
+      </ol>
+      <h2 style="margin-top:18px">1日の目安（18〜64歳・一般的な目安）</h2>
+      <table>
+        <tbody>
+          <tr><td>タンパク質</td><td class="num">男性 65g ／ 女性 50g</td></tr>
+          <tr><td>脂質</td><td class="num">総エネルギーの20〜30%</td></tr>
+          <tr><td>脂質（1日2,000kcalの場合）</td><td class="num">約44〜67g</td></tr>
+          <tr><td>飽和脂肪酸</td><td class="num">総エネルギーの7%以下</td></tr>
+          <tr><td>食塩相当量</td><td class="num">男性 7.5g未満 ／ 女性 6.5g未満</td></tr>
+        </tbody>
+      </table>
+      <p class="note">※ 健康な成人向けの一般的な目安です。治療中の食事療法などとは別に考えてください。</p>
+    </section>
+  </div>
+
+  <footer>栄養成分チェッカー — 食品を選ぶときの目安としてお使いください</footer>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var state = { mode:'serving', mult:1, sex:'M' };
+
+  var samples = {
+    egg:     { name:'ゆで卵 1個',        kcal:76,  protein:6.2,  fat:5.2,  satfat:1.6, salt:0.2, carbs:0.2 },
+    natto:   { name:'納豆 1パック(45g)', kcal:90,  protein:7.4,  fat:4.5,  satfat:0.6, salt:0.0, carbs:5.4 },
+    chicken: { name:'サラダチキン(100g)',kcal:105, protein:21.0, fat:1.5,  satfat:0.4, salt:1.1, carbs:0.3 },
+    chips:   { name:'ポテトチップス小袋(60g)', kcal:336, protein:3.0, fat:21.4, satfat:9.0, salt:0.6, carbs:32.0 },
+    snack:   { name:'小さなお菓子',       kcal:80,  protein:1.0,  fat:5.0,  satfat:2.8, salt:0.1, carbs:8.0 }
+  };
+
+  function num(id){
+    var v = parseFloat($(id).value);
+    return (isNaN(v) || v < 0) ? null : v;
+  }
+  function fmt(v){ return (Math.round(v*10)/10).toString().replace(/\.0$/,''); }
+  function factor(){
+    if(state.mode === 'per100'){
+      var g = num('eatGrams');
+      return (g === null ? 100 : g) / 100;
+    }
+    return state.mult;
+  }
+
+  function proteinJudge(p){
+    if(p < 5)  return {label:'とても少なめ', cls:'low',  note:'タンパク質はごく少量です。主食やおかずで補う前提の量です。'};
+    if(p < 10) return {label:'少なめ', cls:'low',  note:'1食分としては少なめです（目安は15〜20g）。卵・納豆・肉・魚などを足すと届きます。'};
+    if(p < 15) return {label:'ほどほど', cls:'mid',  note:'あと少しで「しっかり」の範囲です。他のおかずと合わせれば十分な量になります。'};
+    if(p <= 25) return {label:'しっかり', cls:'good', note:'1食の目安（15〜20g）に届く、しっかりした量です。'};
+    if(p < 30) return {label:'多め', cls:'mid',  note:'1食分として多めです。高タンパクな食品と言えます。'};
+    return {label:'たっぷり', cls:'mid', note:'30g以上は1食分としてかなり多めです。'};
+  }
+  function fatJudge(f){
+    if(f < 5)  return {label:'とても軽め', cls:'good', note:'脂質はかなり控えめです。'};
+    if(f <= 10) return {label:'軽め', cls:'good', note:'1食分として軽めの範囲です。'};
+    if(f <= 22) return {label:'標準', cls:'good', note:'1食の標準範囲（15〜22g前後）に収まっています。'};
+    if(f < 30) return {label:'やや多め', cls:'mid',  note:'標準範囲を少し超えています。その食は他のおかずを軽めにするとバランスが取れます。'};
+    return {label:'多め', cls:'high', note:'30g以上はその食だけで多めです。1日の目安（約44〜67g）の半分近くになります。'};
+  }
+
+  function calc(){
+    var kcal = num('kcal'), protein = num('protein'), fat = num('fat');
+    var hasCore = (kcal !== null || protein !== null || fat !== null);
+    $('emptyState').hidden = hasCore;
+    $('results').hidden = !hasCore;
+    if(!hasCore) return;
+
+    var f = factor();
+    var K = kcal === null ? null : kcal * f;
+    var P = protein === null ? 0 : protein * f;
+    var F = fat === null ? 0 : fat * f;
+    var name = $('foodName').value.trim();
+
+    /* adjusted summary */
+    var parts = [];
+    if(K !== null) parts.push('エネルギー <b>' + fmt(K) + ' kcal</b>');
+    parts.push('タンパク質 <b>' + fmt(P) + ' g</b>');
+    parts.push('脂質 <b>' + fmt(F) + ' g</b>');
+    var basis = state.mode === 'per100'
+      ? '（100gあたり表示 × ' + fmt(num('eatGrams') === null ? 100 : num('eatGrams')) + 'g分）'
+      : (state.mult !== 1 ? '（表示の ' + fmt(state.mult) + ' 倍分）' : '（表示どおり）');
+    $('adjusted').innerHTML = parts.join('　') + '　<span>' + basis + '</span>';
+
+    /* protein */
+    var pj = proteinJudge(P);
+    $('proteinVal').textContent = fmt(P);
+    var pb = $('proteinBadge'); pb.textContent = pj.label; pb.className = 'badge ' + pj.cls;
+    $('proteinMarker').style.left = Math.min(100, P / 40 * 100) + '%';
+    $('proteinNote').textContent = pj.note;
+    var pTarget = state.sex === 'M' ? 65 : 50;
+    $('proteinDaily').innerHTML = '1日の目安（' + pTarget + 'g）の <b>約' + Math.round(P / pTarget * 100) + '%</b> をこれで摂れます。';
+
+    /* fat */
+    var fj = fatJudge(F);
+    $('fatVal').textContent = fmt(F);
+    var fb = $('fatBadge'); fb.textContent = fj.label; fb.className = 'badge ' + fj.cls;
+    $('fatMarker').style.left = Math.min(100, F / 40 * 100) + '%';
+    $('fatNote').textContent = fj.note;
+    $('fatDaily').innerHTML = '1日の脂質目安（2,000kcalで約44〜67g）の <b>約' + Math.round(F / 67 * 100) + '〜' + Math.round(F / 44 * 100) + '%</b> にあたります。';
+
+    /* ratio */
+    var ratio = null;
+    if(K !== null && K > 0){ ratio = F * 9 / K * 100; }
+    if(ratio === null){
+      $('ratioVal').textContent = '–';
+      $('ratioNote').textContent = 'エネルギーを入力すると計算できます。';
+      $('ratioMarker').style.left = '0%';
+    } else {
+      $('ratioVal').textContent = Math.round(ratio);
+      $('ratioMarker').style.left = Math.min(100, ratio) + '%';
+      var rn;
+      if(ratio < 20) rn = '脂質控えめな構成です（1日の目安は摂取エネルギーの20〜30%）。';
+      else if(ratio <= 30) rn = '脂質の割合は目安（20〜30%）の範囲内で、バランスの良い構成です。';
+      else if(ratio <= 45) rn = 'やや脂質寄りの構成です。グラム数だけでなく割合でも見ると印象が変わります。';
+      else rn = 'カロリーの半分近くが脂質という、脂質に偏った構成です。少量でも油断しやすいタイプです。';
+      $('ratioNote').textContent = rn;
+    }
+
+    /* verdict */
+    var v = '';
+    if(name) v += '<span class="foodname">' + name.replace(/</g,'&lt;') + '</span> は、';
+    v += 'タンパク質は「' + pj.label + '」、脂質は「' + fj.label + '」です。';
+    if(ratio !== null && ratio > 45 && F <= 10) v += '脂質のグラム数は少なく見えますが、カロリー割合では脂質に偏っています。';
+    else if(ratio !== null && ratio > 45) v += '脂質のカロリー割合も高めなので、その食は脂質中心の内容です。';
+    else if(pj.cls === 'good' && fj.cls === 'good') v += '1食としてのバランスは良好です。';
+    else if(pj.cls === 'low' && fj.cls === 'good') v += '脂質は問題ありませんが、タンパク質は他の食品で補いたいところです。';
+    $('verdict').innerHTML = v;
+
+    /* optional */
+    var sat = num('satfat'), salt = num('salt'), carbs = num('carbs');
+    var anyOpt = (sat !== null || salt !== null || carbs !== null);
+    $('optResults').hidden = !anyOpt;
+    if(sat !== null){
+      $('satfatItem').hidden = false;
+      var sv = sat * f;
+      $('satfatVal').textContent = fmt(sv);
+      var share = K !== null && K > 0 ? sv * 9 / K * 100 : null;
+      $('satfatNote').textContent = share === null ? '目安は総エネルギーの7%以下' :
+        (share <= 7 ? 'この食品のエネルギーの約' + fmt(share) + '%（目安7%以下）' : 'この食品のエネルギーの約' + fmt(share) + '%で、目安（7%以下）を超える割合です');
+    } else $('satfatItem').hidden = true;
+    if(salt !== null){
+      $('saltItem').hidden = false;
+      var lv = salt * f;
+      $('saltVal').textContent = fmt(lv);
+      var sTarget = state.sex === 'M' ? 7.5 : 6.5;
+      $('saltNote').textContent = '1日目安（' + sTarget + 'g未満）の約' + Math.round(lv / sTarget * 100) + '%' + (lv >= 2.5 ? '。1食としては多めです' : '');
+    } else $('saltItem').hidden = true;
+    if(carbs !== null){
+      $('carbsItem').hidden = false;
+      var cv = carbs * f;
+      $('carbsVal').textContent = fmt(cv);
+      $('carbsNote').textContent = cv >= 40 ? 'ごはん茶碗1杯（約55g）に近い量です' : (cv >= 20 ? '主食の半分くらいの量です' : '糖質は控えめな量です');
+    } else $('carbsItem').hidden = true;
+  }
+
+  /* events */
+  ['foodName','kcal','protein','fat','satfat','salt','carbs','eatGrams'].forEach(function(id){
+    $(id).addEventListener('input', calc);
+  });
+
+  function setMode(m){
+    state.mode = m;
+    $('modeServing').setAttribute('aria-pressed', m === 'serving' ? 'true' : 'false');
+    $('mode100').setAttribute('aria-pressed', m === 'per100' ? 'true' : 'false');
+    $('servingAmount').hidden = m !== 'serving';
+    $('gramAmount').hidden = m !== 'per100';
+    calc();
+  }
+  $('modeServing').addEventListener('click', function(){ setMode('serving'); });
+  $('mode100').addEventListener('click', function(){ setMode('per100'); });
+
+  var multBtns = document.querySelectorAll('#servingAmount [data-mult]');
+  multBtns.forEach(function(b){
+    b.addEventListener('click', function(){
+      state.mult = parseFloat(b.getAttribute('data-mult'));
+      multBtns.forEach(function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      calc();
+    });
+  });
+
+  function setSex(s){
+    state.sex = s;
+    $('sexM').setAttribute('aria-pressed', s === 'M' ? 'true' : 'false');
+    $('sexF').setAttribute('aria-pressed', s === 'F' ? 'true' : 'false');
+    calc();
+  }
+  $('sexM').addEventListener('click', function(){ setSex('M'); });
+  $('sexF').addEventListener('click', function(){ setSex('F'); });
+
+  document.querySelectorAll('[data-sample]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var s = samples[b.getAttribute('data-sample')];
+      if(!s) return;
+      setMode('serving');
+      state.mult = 1;
+      multBtns.forEach(function(x){ x.setAttribute('aria-pressed', x.getAttribute('data-mult') === '1' ? 'true' : 'false'); });
+      $('foodName').value = s.name;
+      $('kcal').value = s.kcal;
+      $('protein').value = s.protein;
+      $('fat').value = s.fat;
+      $('satfat').value = s.satfat;
+      $('salt').value = s.salt;
+      $('carbs').value = s.carbs;
+      calc();
+      document.querySelector('.result-card').scrollIntoView({block:'start'});
+    });
+  });
+
+  $('resetBtn').addEventListener('click', function(){
+    ['foodName','kcal','protein','fat','satfat','salt','carbs'].forEach(function(id){ $(id).value = ''; });
+    $('eatGrams').value = 100;
+    calc();
+  });
+
+  calc();
+})();
+</script>
+<script>
+(function(){
+  var card = document.getElementById('installCard');
+  var done = document.getElementById('installDone');
+  if(!card) return;
+
+  var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+    || window.navigator.standalone === true;
+  if(standalone){ card.hidden = true; return; }
+
+  window.addEventListener('appinstalled', function(){
+    if(done) done.hidden = false;
+  });
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+}
+</script>
+</body>
+</html>
