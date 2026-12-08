@@ -182,6 +182,20 @@
     background:var(--warn-soft);color:var(--warn);margin-bottom:16px;
   }
   .redline[hidden]{display:none}
+
+  /* ---------- compare ---------- */
+  .cmp-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:560px){.cmp-grid{grid-template-columns:1fr}}
+  .cmp-box{background:var(--surface-2);border-radius:12px;padding:14px}
+  .cmp-box h3{margin:0 0 6px;font-size:14px}
+  .cmp-verdict{
+    border-radius:12px;padding:14px 16px;font-weight:700;font-size:15.5px;line-height:1.6;
+    background:var(--green-soft);color:var(--ink);margin-top:16px;
+  }
+  .cmp-verdict[hidden]{display:none}
+  .cmp-lines{margin-top:12px;font-size:13.5px;line-height:1.7;color:var(--ink-2)}
+  .cmp-lines[hidden]{display:none}
+  .cmp-lines b{color:var(--ink)}
   .verdict .foodname{color:var(--green-dark)}
   .adjusted{
     display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink-2);
@@ -481,6 +495,43 @@
     </section>
   </div>
 
+  <!-- ===== compare ===== -->
+  <section class="card" style="margin-top:20px" aria-label="2つの食品の比較">
+    <h2><span class="num">3</span>どっちがいい？ 2つ比較</h2>
+    <p class="sub">迷った2品の表示（1個・1食分の数値）を入れるだけ。赤信号の有無・脂質・タンパク質で比べます。</p>
+    <div class="cmp-grid">
+      <div class="cmp-box">
+        <h3>A</h3>
+        <input class="textin" type="text" id="cmpAName" placeholder="名前（例：メロンパン）" autocomplete="off">
+        <label class="flabel">エネルギー</label>
+        <div class="field"><input type="number" id="cmpAKcal" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">kcal</span></div>
+        <label class="flabel">タンパク質</label>
+        <div class="field"><input type="number" id="cmpAProtein" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div>
+        <label class="flabel">脂質</label>
+        <div class="field"><input type="number" id="cmpAFat" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div>
+      </div>
+      <div class="cmp-box">
+        <h3>B</h3>
+        <input class="textin" type="text" id="cmpBName" placeholder="名前（例：チョコクロワッサン）" autocomplete="off">
+        <label class="flabel">エネルギー</label>
+        <div class="field"><input type="number" id="cmpBKcal" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">kcal</span></div>
+        <label class="flabel">タンパク質</label>
+        <div class="field"><input type="number" id="cmpBProtein" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div>
+        <label class="flabel">脂質</label>
+        <div class="field"><input type="number" id="cmpBFat" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div>
+      </div>
+    </div>
+    <div class="samples">
+      <p>例で試す</p>
+      <div class="chips">
+        <button type="button" id="cmpSampleBtn">メロンパン vs チョコクロワッサン（目安の数値）</button>
+      </div>
+    </div>
+    <div class="cmp-verdict" id="cmpVerdict" hidden></div>
+    <div class="cmp-lines" id="cmpLines" hidden></div>
+    <p class="note">比べる基準は「1食の目安」です。お菓子同士の比較だと、勝った方でも食べ過ぎ注意なことがあります。</p>
+  </section>
+
   <!-- ===== reference ===== -->
   <div class="ref-grid">
     <section class="card ref" aria-label="目安表">
@@ -742,6 +793,66 @@
     $('eatGrams').value = 100;
     calc();
   });
+
+  /* ---------- compare ---------- */
+  function cmpFood(prefix){
+    var kcal = num('cmp' + prefix + 'Kcal');
+    var protein = num('cmp' + prefix + 'Protein');
+    var fat = num('cmp' + prefix + 'Fat');
+    if(kcal === null && protein === null && fat === null) return null;
+    var K = kcal === null ? 0 : kcal;
+    var P = protein === null ? 0 : protein;
+    var F = fat === null ? 0 : fat;
+    var ratio = K > 0 ? F * 9 / K * 100 : null;
+    var reds = 0;
+    if(K > 1000) reds++;
+    if(F > 40) reds++;
+    if(ratio !== null && ratio > 40) reds++;
+    var score = P * 2 - F * 1.5 - (ratio === null ? 0 : Math.max(0, ratio - 30)) - reds * 25 - Math.max(0, K - 800) * 0.05;
+    return { name: $('cmp' + prefix + 'Name').value.trim(), K:K, P:P, F:F, ratio:ratio, reds:reds, score:score };
+  }
+  function cmpLine(label, f){
+    var s = '<b>' + label + (f.name ? '：' + f.name.replace(/</g,'&lt;') : '') + '</b> ';
+    s += 'タンパク質「' + proteinJudge(f.P).label + '」・脂質「' + fatJudge(f.F).label + '」';
+    if(f.ratio !== null) s += '・脂質の割合 約' + Math.round(f.ratio) + '%';
+    if(f.reds) s += '・🚨赤信号 ' + f.reds + '件';
+    return s;
+  }
+  function compareCalc(){
+    var a = cmpFood('A'), b = cmpFood('B');
+    var v = $('cmpVerdict'), lines = $('cmpLines');
+    if(!a || !b){ v.hidden = true; lines.hidden = true; return; }
+    var aName = a.name || 'A', bName = b.name || 'B';
+    var diff = a.score - b.score;
+    var head, reasons = [];
+    if(Math.abs(diff) < 5){
+      head = 'ほぼ互角です。好みで選んで大丈夫です。';
+    } else {
+      var w = diff > 0 ? a : b, l = diff > 0 ? b : a;
+      var wName = (diff > 0 ? aName : bName).replace(/</g,'&lt;');
+      head = '選ぶなら「' + wName + '」の方がマシです。';
+      if(w.reds !== l.reds) reasons.push('赤信号が少ない（' + w.reds + '件 vs ' + l.reds + '件）');
+      if(w.F !== l.F) reasons.push('脂質が ' + fmt(Math.abs(w.F - l.F)) + 'g 少ない');
+      if(w.ratio !== null && l.ratio !== null && Math.round(w.ratio) !== Math.round(l.ratio)) reasons.push('脂質の割合が低い（約' + Math.round(w.ratio) + '% vs 約' + Math.round(l.ratio) + '%）');
+      if(w.P !== l.P) reasons.push('タンパク質が ' + fmt(Math.abs(w.P - l.P)) + 'g 多い');
+      if(w.K !== l.K) reasons.push('カロリーが ' + fmt(Math.abs(w.K - l.K)) + 'kcal 低い');
+    }
+    if(a.reds && b.reds) head += '（ただし、どちらも赤信号ありです）';
+    v.innerHTML = head + (reasons.length ? '<br><span style="font-weight:500;font-size:13.5px">理由：' + reasons.slice(0,3).join(' ／ ') + '</span>' : '');
+    v.hidden = false;
+    lines.innerHTML = cmpLine('A', a) + '<br>' + cmpLine('B', b);
+    lines.hidden = false;
+  }
+  ['cmpAName','cmpAKcal','cmpAProtein','cmpAFat','cmpBName','cmpBKcal','cmpBProtein','cmpBFat'].forEach(function(id){
+    $(id).addEventListener('input', compareCalc);
+  });
+  $('cmpSampleBtn').addEventListener('click', function(){
+    $('cmpAName').value = 'メロンパン'; $('cmpAKcal').value = 371; $('cmpAProtein').value = 6.5; $('cmpAFat').value = 11.5;
+    $('cmpBName').value = 'チョコクロワッサン'; $('cmpBKcal').value = 330; $('cmpBProtein').value = 5.0; $('cmpBFat').value = 19.0;
+    compareCalc();
+    $('cmpVerdict').scrollIntoView({block:'center'});
+  });
+  compareCalc();
 
   calc();
 })();
