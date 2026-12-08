@@ -184,10 +184,18 @@
   .redline[hidden]{display:none}
 
   /* ---------- compare ---------- */
-  .cmp-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  @media (max-width:560px){.cmp-grid{grid-template-columns:1fr}}
-  .cmp-box{background:var(--surface-2);border-radius:12px;padding:14px}
+  .cmp-card{padding:16px}
+  .cmp-card .chips button{max-width:100%;white-space:normal;text-align:left}
+  .cmp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+  @media (max-width:560px){.cmp-grid{grid-template-columns:minmax(0,1fr)}}
+  .cmp-box{background:var(--surface-2);border-radius:12px;padding:12px;min-width:0}
   .cmp-box h3{margin:0 0 6px;font-size:14px}
+  .cmp-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+  .cmp-nums>div{min-width:0}
+  .cmp-box .field{min-width:0}
+  .cmp-nums .lab{font-size:11px;font-weight:700;color:var(--ink-2);margin:0 0 4px}
+  .cmp-box .field input{font-size:15px;padding:8px 10px}
+  .cmp-box .field .unit{padding:0 8px;font-size:12px}
   .cmp-verdict{
     border-radius:12px;padding:14px 16px;font-weight:700;font-size:15.5px;line-height:1.6;
     background:var(--green-soft);color:var(--ink);margin-top:16px;
@@ -496,29 +504,27 @@
   </div>
 
   <!-- ===== compare ===== -->
-  <section class="card" style="margin-top:20px" aria-label="2つの食品の比較">
+  <section class="card cmp-card" style="margin-top:20px" aria-label="2つの食品の比較">
     <h2><span class="num">3</span>どっちがいい？ 2つ比較</h2>
     <p class="sub">迷った2品の表示（1個・1食分の数値）を入れるだけ。赤信号の有無・脂質・タンパク質で比べます。</p>
     <div class="cmp-grid">
       <div class="cmp-box">
         <h3>A</h3>
         <input class="textin" type="text" id="cmpAName" placeholder="名前（例：メロンパン）" autocomplete="off">
-        <label class="flabel">エネルギー</label>
-        <div class="field"><input type="number" id="cmpAKcal" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">kcal</span></div>
-        <label class="flabel">タンパク質</label>
-        <div class="field"><input type="number" id="cmpAProtein" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div>
-        <label class="flabel">脂質</label>
-        <div class="field"><input type="number" id="cmpAFat" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div>
+        <div class="cmp-nums">
+          <div><div class="lab">エネルギー</div><div class="field"><input type="number" id="cmpAKcal" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">kcal</span></div></div>
+          <div><div class="lab">タンパク質</div><div class="field"><input type="number" id="cmpAProtein" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div></div>
+          <div><div class="lab">脂質</div><div class="field"><input type="number" id="cmpAFat" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div></div>
+        </div>
       </div>
       <div class="cmp-box">
         <h3>B</h3>
         <input class="textin" type="text" id="cmpBName" placeholder="名前（例：チョコクロワッサン）" autocomplete="off">
-        <label class="flabel">エネルギー</label>
-        <div class="field"><input type="number" id="cmpBKcal" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">kcal</span></div>
-        <label class="flabel">タンパク質</label>
-        <div class="field"><input type="number" id="cmpBProtein" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div>
-        <label class="flabel">脂質</label>
-        <div class="field"><input type="number" id="cmpBFat" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div>
+        <div class="cmp-nums">
+          <div><div class="lab">エネルギー</div><div class="field"><input type="number" id="cmpBKcal" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">kcal</span></div></div>
+          <div><div class="lab">タンパク質</div><div class="field"><input type="number" id="cmpBProtein" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div></div>
+          <div><div class="lab">脂質</div><div class="field"><input type="number" id="cmpBFat" inputmode="decimal" min="0" step="any" placeholder="0"><span class="unit">g</span></div></div>
+        </div>
       </div>
     </div>
     <div class="samples">
