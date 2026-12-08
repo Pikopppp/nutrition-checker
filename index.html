@@ -532,6 +532,9 @@
       <div class="chips">
         <button type="button" id="cmpSampleBtn">メロンパン vs チョコクロワッサン（目安の数値）</button>
       </div>
+      <div style="margin-top:10px">
+        <button type="button" class="reset-btn" id="cmpResetBtn">入力をリセット</button>
+      </div>
     </div>
     <div class="cmp-verdict" id="cmpVerdict" hidden></div>
     <div class="cmp-lines" id="cmpLines" hidden></div>
@@ -857,6 +860,10 @@
     $('cmpBName').value = 'チョコクロワッサン'; $('cmpBKcal').value = 330; $('cmpBProtein').value = 5.0; $('cmpBFat').value = 19.0;
     compareCalc();
     $('cmpVerdict').scrollIntoView({block:'center'});
+  });
+  $('cmpResetBtn').addEventListener('click', function(){
+    ['cmpAName','cmpAKcal','cmpAProtein','cmpAFat','cmpBName','cmpBKcal','cmpBProtein','cmpBFat'].forEach(function(id){ $(id).value = ''; });
+    compareCalc();
   });
   compareCalc();
 
